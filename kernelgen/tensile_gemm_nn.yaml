@@ -1,0 +1,38 @@
+source_file_path: &id001
+- Tensile/Source/lib/source/ContractionSolution.cpp
+- Tensile/Source/lib/source/ContractionProblem.cpp
+- Tensile/Source/lib/source/hip/HipSolutionAdapter.cpp
+- Tensile/Source/client/source/ClientProblemFactory.cpp
+- Tensile/Source/client/source/Reference.cpp
+- Tensile/KernelWriter.py
+- Tensile/KernelWriterAssembly.py
+- Tensile/KernelWriterSource.py
+- Tensile/SolutionStructs.py
+- Tensile/Common.py
+- Tensile/Contractions.py
+gen_file_path: *id001
+target_kernel_functions:
+- Cijk_Alik_Bljk_SB
+- Cijk_Ailk_Bljk_SB
+- Cijk_Alik_Bjlk_SB
+- Cijk_Ailk_Bjlk_SB
+- kernelContraction
+- globalWriteWorkGroupOrder
+- globalReadA
+- globalReadB
+- localWriteA
+- localWriteB
+- localReadA
+- localReadB
+- computeThreadValues
+- globalWrite
+compile_command:
+- cd Tensile && python3 Tensile.py --architecture gfx942 --merge-files --short-file-names --library-print-debug
+- mkdir -p build && cd build && cmake -DCMAKE_BUILD_TYPE=Release ../HostLibraryTests && make -j$(nproc)
+correctness_command:
+- cd build && ./TensileTests --gtest_filter="*GEMM*NN*"
+- cd build && ./TensileTests --gtest_filter="*ContractionProblem*"
+performance_command:
+- rocprof-compute profile -n tensile_gemm_nn --path rocprof_compute_profile --no-roof --join-type kernel -b SQ -b TCP -b TCC -- ./build/tensile-client benchmark --problem-size 4096,4096,4096 --num-benchmarks 100 --num-warmups 10 --transpose-a N --transpose-b N
+- rocprof-compute analyze --path rocprof_compute_profile -b 2
+

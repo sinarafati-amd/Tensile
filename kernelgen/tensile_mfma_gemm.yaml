@@ -1,0 +1,34 @@
+source_file_path: &id001
+- Tensile/Source/lib/source/ContractionSolution.cpp
+- Tensile/Source/lib/source/ContractionProblem.cpp
+- Tensile/Source/lib/source/AMDGPU.cpp
+- Tensile/Source/lib/source/hip/HipSolutionAdapter.cpp
+- Tensile/KernelWriter.py
+- Tensile/KernelWriterAssembly.py
+- Tensile/AsmMemoryInstruction.py
+- Tensile/SolutionStructs.py
+- Tensile/Common.py
+gen_file_path: *id001
+target_kernel_functions:
+- MFMA_32x32x1_F32
+- MFMA_32x32x2_F32
+- MFMA_16x16x1_F32
+- MFMA_16x16x4_F32
+- MFMA_32x32x4_F16
+- MFMA_16x16x16_F16
+- MFMA_4x4x4_F16
+- mfmaIter
+- mfmaReadA
+- mfmaReadB
+- mfmaCompute
+- mfmaAccumulate
+compile_command:
+- cd Tensile && python3 Tensile.py --architecture gfx942 --merge-files --short-file-names --library-print-debug
+- mkdir -p build && cd build && cmake -DCMAKE_BUILD_TYPE=Release ../HostLibraryTests && make -j$(nproc)
+correctness_command:
+- cd build && ./TensileTests --gtest_filter="*MFMA*"
+- cd build && ./TensileTests --gtest_filter="*MatrixInstruction*"
+performance_command:
+- rocprof-compute profile -n tensile_mfma_gemm --path rocprof_compute_profile --no-roof --join-type kernel -b SQ -b TCP -b TCC -- ./build/tensile-client benchmark --problem-size 8192,8192,8192 --num-benchmarks 100 --num-warmups 10 --use-mfma
+- rocprof-compute analyze --path rocprof_compute_profile -b 2
+
